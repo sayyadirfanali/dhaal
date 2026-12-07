@@ -1,21 +1,21 @@
-# dhaal
+# Dhaal
 
-dhaal is a Lean 4 formalisation of Indian income tax rules.
+Dhaal is a Lean 4 formalisation of Indian income tax rules.
 
-I've modelled the new tax regime under the Income Tax Act, 2025 to explore properties of rebate rules with respect to **tax cliffs** especially when it interacts with cess.
+I've modelled the new tax regime under the Income Tax Act, 2025 to explore properties of rebate rules with respect to **tax cliffs** especially when they interact with cess.
 
 ## The Problem
 
-Under Section 156 of the Income Tax Act, 2025, a rebate reduces tax on a total income of ₹12.0L to ₹0. But the 4% cess levied by the Finance Act, 2026, which expressly allows no marginal relief, creates a tax cliff: at ₹12.7L, total tax is ₹72.8k, leaving ₹2.8k less take-home pay than at ₹12.0L.
+Under Section 156 of the Income Tax Act, 2025, a rebate reduces tax on a total income of ₹12.0L to ₹0. But the 4% cess levied by the Finance Act, 2026, which provides no marginal relief, creates a tax cliff: at ₹12.7L, total tax is ₹72.8k, leaving ₹2.8k less take-home pay than at ₹12.0L.
 
 Dhaal proves three structural facts about how these rules interact:
 
 1. **Marginal relief prevents cliffs on its own.** Under Section 156, marginal relief caps extra tax so it never exceeds extra income above the ₹12.0L threshold, guaranteeing take-home pay never drops as total income rises.
-2. **The 4% cess reintroduces the cliff.** Under Section 2(6) of the Finance Act, 2026, the Health and Education Cess is levied *after* rebate and marginal relief. Consequently, any total income between **₹12.L and ₹12.73L** yields less take-home pay than ₹12.0L (an effective marginal tax rate of 104% up to ₹12.7L).
-3. **This holds for any tax system.** Any slab schedule with marginal relief is cliff-free as long as base tax is monotonic and 1-Lipschitz, whereas applying any positive proportional cess on top of a capped tax always creates a cliff.
+2. **The 4% cess reintroduces the cliff.** Under Section 2(6) of the Finance Act, 2026, the Health and Education Cess is levied *after* rebate and marginal relief. Consequently, any total income between **₹12.0L and ₹12.73L** yields less take-home pay than ₹12.0L (an effective marginal tax rate of 104% up to ₹12.7L). Relief stops binding at ₹12,70,588; take-home pay only recovers to the ₹12.0L level at ₹12,73,934.
+3. **This generalises.** Any slab schedule with marginal relief is cliff-free as long as base tax is monotonic and 1-Lipschitz, whereas applying any positive proportional cess on top of a capped tax always creates a cliff.
 
 ![Tax cliff near ₹12 lakh](cliff_chart.svg)
-*Before cess (blue), take-home pay is non-decreasing. Adding the 4% cess (red) creates a net-income dip between ₹12.0L and ₹12.73L*
+*Before cess (blue), take-home pay is non-decreasing. Adding the 4% cess (red) creates a net-income dip between ₹12.0L and ₹12.73L.*
 
 ## Statutory Sources
 
@@ -39,7 +39,7 @@ Dhaal proves three structural facts about how these rules interact:
 
 ## Empirical Validation
 
-All figures below match the [Income Tax e-filing portal calculator](https://www.incometax.gov.in) and are checked as Lean examples in Dhaal/India.lean on every build.
+All figures below match the [Income Tax e-filing portal calculator](https://www.incometax.gov.in) (checked manually) and are checked as Lean examples in Dhaal/India.lean on every build.
 `validation.py` tabulates 40+ further income points.
 
 | Income (₹) | Base Tax (₹) | Rebate (₹) | Tax After Rebate (₹) | Total Tax with 4% Cess (₹) | Take-Home Pay (₹) |
@@ -66,7 +66,7 @@ python3 validation.py && python3 chart.py
 
 ## Authorship
 
-I read the statutes, made the model, and authored the core definitions and proofs. Claude and Gemini assisted with Mathlib lemmas, proof steps, Python scripts, and README. I have manually verified all definitions and proof statements against the statutory text.
+I read the statutes, made the model, and authored the core definitions and proofs. Claude and Gemini assisted with Mathlib lemmas, proof steps, Python scripts, and the README. I have manually verified all definitions and proof statements against the statutory text.
 
 ## Contact
 

@@ -162,6 +162,7 @@ def rebate (base : ℚ → ℚ) (T R x : ℚ) : ℚ :=
 
 def taxAfterRebate (base : ℚ → ℚ) (T R x : ℚ) : ℚ := base x - rebate base T R x
 
+-- `income ≤ T` -> `taxAfterRebate = 0`
 theorem taxAfterRebate_of_le {baseTax : ℚ → ℚ} {T R x : ℚ}
     (hmono : ∀ a b, a ≤ b → baseTax a ≤ baseTax b)
     (hTR : baseTax T ≤ R)
@@ -172,6 +173,7 @@ theorem taxAfterRebate_of_le {baseTax : ℚ → ℚ} {T R x : ℚ}
   rw [min_eq_left hle]
   ring
 
+-- `income > T` -> `taxAfterRebate = min(baseTax x, x - T)` (mirrors India case with `T = 12L`)
 theorem taxAfterRebate_of_gt {baseTax : ℚ → ℚ} {T R x : ℚ}
     (hx : T < x) :
     taxAfterRebate baseTax T R x = min (baseTax x) (x - T) := by
@@ -184,41 +186,50 @@ theorem taxAfterRebate_of_gt {baseTax : ℚ → ℚ} {T R x : ℚ}
     rw [min_eq_left hb]
     ring
 
+-- NO Cliff on `taxAfterRebate` if `monotonic`, `lipschitz`, and `baseTax ≤ R`
 theorem taxAfterRebate_lipschitz {base : ℚ → ℚ} {T R x y : ℚ}
     (h : x ≤ y)
-    (hmono : ∀ a b, a ≤ b → base a ≤ base b)
-    (hlip : ∀ a b, a ≤ b → base b - base a ≤ b - a)
-    (hTR : base T ≤ R) :
+    (hmono : ∀ a b, a ≤ b → base a ≤ base b) -- monotonic
+    (hlip : ∀ a b, a ≤ b → base b - base a ≤ b - a) -- lipschitz
+    (hTR : base T ≤ R) : -- rebate covers tax at `T`
     taxAfterRebate base T R y - taxAfterRebate base T R x ≤ y - x := by
   rcases le_or_gt y T with hy | hy
-  · rw [taxAfterRebate_of_le hmono hTR hy,
-        taxAfterRebate_of_le hmono hTR (le_trans h hy)]
-    linarith
-  · rcases le_or_gt x T with hx | hx
-    · rw [taxAfterRebate_of_le hmono hTR hx, taxAfterRebate_of_gt hy]
+  · -- y ≤ T, so x ≤ T too
+    rw [taxAfterRebate_of_le hmono hTR hy,                -- tax y = 0
+        taxAfterRebate_of_le hmono hTR (le_trans h hy)]   -- tax x = 0
+    linarith                                              -- 0 - 0 ≤ y - x
+  · -- y > T
+    rcases le_or_gt x T with hx | hx
+    · -- x ≤ T < y: crossing the threshold
+      rw [taxAfterRebate_of_le hmono hTR hx, taxAfterRebate_of_gt hy] -- tax x = 0, tax y = min ..
       simp only [min_def]
-      split_ifs <;> linarith
-    · rw [taxAfterRebate_of_gt hx, taxAfterRebate_of_gt hy]
-      have := hlip x y h
+      split_ifs <;> linarith                              -- tax y ≤ y - T ≤ y - x
+    · -- x, y > T: both in the min form
+      rw [taxAfterRebate_of_gt hx, taxAfterRebate_of_gt hy]
+      have := hlip x y h                                  -- base rises ≤ 1-for-1
       simp only [min_def]
-      split_ifs <;> linarith
+      split_ifs <;> linarith                              -- so does the min
+
 
 def taxWithCess (c : ℚ) (base : ℚ → ℚ) (T R x : ℚ) : ℚ := (1 + c) * taxAfterRebate base T R x
 
 theorem withCess_cliff {base : ℚ → ℚ} {T R c : ℚ}
-    (hmono : ∀ a b, a ≤ b → base a ≤ base b)
-    (hTR : base T ≤ R)
-    (hc : 0 < c)
-    (hT : 0 < base T) :
+    (hmono : ∀ a b, a ≤ b → base a ≤ base b) -- monotonic
+    (hTR : base T ≤ R) -- rebate covers tax at T
+    (hc : 0 < c) -- cess is positive
+    (hT : 0 < base T) :  -- some tax at T to rebate
     ∃ x y, x ≤ y ∧ y - x < taxWithCess c base T R y - taxWithCess c base T R x := by
-  have hgt : T < T + base T := by linarith
-  have hwidth : T + base T - T = base T := by ring
-  have hmin : min (base (T + base T)) (base T) = base T :=
-    min_eq_right (hmono T (T + base T) (le_of_lt hgt))
-  refine ⟨T, T + base T, le_of_lt hgt, ?_⟩
+  -- witness: x = T, y = T + base T
+  have hgt : T < T + base T := by linarith                  -- y is above T
+  have hwidth : T + base T - T = base T := by ring          -- income goes up by base T
+  have hmin : min (base (T + base T)) (base T) = base T :=  -- the cap applies at y
+    min_eq_right (hmono T (T + base T) (le_of_lt hgt))      -- base T ≤ base y
+  refine ⟨T, T + base T, le_of_lt hgt, ?_⟩                  -- build the ∃ pair
   simp only [taxWithCess]
-  rw [taxAfterRebate_of_le hmono hTR (le_refl T), taxAfterRebate_of_gt hgt, hwidth, hmin]
-  have := mul_pos hc hT
-  linarith
+  rw [taxAfterRebate_of_le hmono hTR (le_refl T),           -- tax at T = 0
+      taxAfterRebate_of_gt hgt, hwidth, hmin]               -- tax at y = base T: 100%
+  -- goal: base T < (1 + c) * base T - (1 + c) * 0
+  have := mul_pos hc hT                                     -- 0 < c * base T
+  linarith                                                  -- the cess pushes it over
 
 end Dhaal

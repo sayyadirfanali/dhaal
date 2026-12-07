@@ -30,7 +30,6 @@ def taxAfterRebate (x : ℚ) : ℚ := taxBeforeRebate x - rebate x
 /-- Cess under Finance Act, 2026, ss.2(6) -/
 def taxWithCess (x : ℚ) : ℚ := (1 + 4/100) * taxAfterRebate x
 
-
 macro "tax_norm" : tactic =>
   `(tactic| norm_num [taxWithCess, taxAfterRebate, taxBeforeRebate, rebate,
                       incomeIn, incomeAbove])
@@ -115,6 +114,7 @@ lemma rebate_nonneg (x : ℚ) : 0 ≤ rebate x := by
   simp only [rebate, min_def]
   split_ifs <;> linarith
 
+-- `income ≤ 12L` -> `taxAfterRebate = 0`
 lemma taxAfterRebate_of_le {x : ℚ} (hx : x ≤ 1200000) :
     taxAfterRebate x = 0 := by
   simp only [taxAfterRebate, rebate]
@@ -127,32 +127,41 @@ lemma taxAfterRebate_of_le {x : ℚ} (hx : x ≤ 1200000) :
       _  = 60000 := by norm_num [taxBeforeRebate, incomeIn, incomeAbove]
     simp only [min_eq_left hle, sub_self]
 
+-- `income > 12L` -> `taxAfterRebate = min (taxBeforeRebate, x - 12L)`
 lemma taxAfterRebate_of_gt {x : ℚ} (hx : 1200000 < x) :
     taxAfterRebate x = min (taxBeforeRebate x) (x - 1200000) := by
   simp only [taxAfterRebate, rebate, min_def]
   split_ifs <;> linarith
 
+-- NO Cliff: `taxAfterRebate` does NOT increase more than increase in income
 theorem taxAfterRebate_lipschitz {x y : ℚ} (h : x ≤ y) :
     taxAfterRebate y - taxAfterRebate x ≤ y - x := by
   rcases le_or_gt y 1200000 with hy | hy
-  · have := taxAfterRebate_of_le hy
-    have := taxAfterRebate_of_le (by linarith : x ≤ 1200000)
-    linarith
-  · rcases le_or_gt x 1200000 with hx | hx
-    · rw [taxAfterRebate_of_le hx, taxAfterRebate_of_gt hy]
+  · -- y ≤ 12 L, so x ≤ 12 L too
+    have := taxAfterRebate_of_le hy                          -- tax y = 0
+    have := taxAfterRebate_of_le (by linarith : x ≤ 1200000) -- tax x = 0
+    linarith                                                 -- 0 - 0 ≤ y - x
+  · -- y > 12 L
+    rcases le_or_gt x 1200000 with hx | hx
+    · -- x ≤ 12 L < y: crossing the threshold
+      rw [taxAfterRebate_of_le hx, taxAfterRebate_of_gt hy] -- tax x = 0, tax y = min ..
       simp only [min_def]
       have : 0 ≤ y - 1200000 := by linarith
       have := taxBeforeRebate_nonneg y
-      split_ifs <;> linarith
-    · rw [taxAfterRebate_of_gt hx, taxAfterRebate_of_gt hy]
+      split_ifs <;> linarith                                -- tax y ≤ y - 12 L ≤ y - x
+    · -- x, y > 12 L: both in the min form
+      rw [taxAfterRebate_of_gt hx, taxAfterRebate_of_gt hy]
       simp only [min_def]
-      split_ifs <;> linarith [taxBeforeRebate_lipschitz h]
+      split_ifs <;> linarith [taxBeforeRebate_lipschitz h]  -- base rises ≤ 30%, x - 12 L rises 100%
 
+-- Cliff: there exists an income at which `taxWithCess` increases more than increase in income
 theorem taxWithCess_cliff :
     ∃ x y : ℚ, x ≤ y ∧ y - x < taxWithCess y - taxWithCess x := by
-  use 1200000, 1270000
+  use 1200000, 1270000 -- supply a ∃ witness
   simp only [taxWithCess, taxAfterRebate, taxBeforeRebate, rebate, incomeIn, incomeAbove]
-  norm_num
+  norm_num -- proof that it works
+
+#print axioms taxWithCess_cliff -- no `sorryAx`
 
 end ViaDirect
 
