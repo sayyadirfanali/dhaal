@@ -37,6 +37,17 @@ Dhaal proves three structural facts about how these rules interact:
 
 (Note: The India results are proved twice, directly in `ViaDirect` and via the general theorems in `ViaGeneral`, as a reference for Lean learners.)
 
+## Catala Encoding
+
+`dhaal.catala_en` encodes the same rules in [Catala](https://catala-lang.org), with the rebate written as default-logic exceptions mirroring Section 156(2)(a) and (b). Its test scope checks the figures above and asserts the cliff at ₹12.7L.
+
+The Catala assertions test the cliff at specific incomes; the Lean theorems prove it for all incomes.
+
+```bash
+clerk start
+catala interpret dhaal.catala_en --scope Test
+```
+
 ## Empirical Validation
 
 All figures below match the [Income Tax e-filing portal calculator](https://www.incometax.gov.in) (checked manually) and are checked as Lean examples in Dhaal/India.lean on every build.

@@ -1,0 +1,118 @@
+# Dhaal: India's new income-tax regime (Tax Year 2026-27) in Catala
+
+A Catala encoding of the rules formalised in Lean 4 in `Dhaal/India.lean`.
+Amounts are in rupees; Catala's money literals use `$` regardless of currency.
+
+```catala
+declaration scope IncomeTax:
+  input income content money
+  internal tax_before_rebate content money
+  internal rebate content money
+  internal tax_after_rebate content money
+  output tax_with_cess content money
+  output take_home_pay content money
+```
+
+## Income Tax Act, 2025, Section 202(1): tax slabs
+
+Nil up to ₹4,00,000; 5% from ₹4,00,000 to ₹8,00,000; 10% to ₹12,00,000;
+15% to ₹16,00,000; 20% to ₹20,00,000; 25% to ₹24,00,000; 30% above.
+
+```catala
+scope IncomeTax:
+  definition tax_before_rebate equals
+    let slab_1 equals
+      if income <= $400,000 then $0
+      else if income >= $800,000 then $400,000
+      else income - $400,000 in
+    let slab_2 equals
+      if income <= $800,000 then $0
+      else if income >= $1,200,000 then $400,000
+      else income - $800,000 in
+    let slab_3 equals
+      if income <= $1,200,000 then $0
+      else if income >= $1,600,000 then $400,000
+      else income - $1,200,000 in
+    let slab_4 equals
+      if income <= $1,600,000 then $0
+      else if income >= $2,000,000 then $400,000
+      else income - $1,600,000 in
+    let slab_5 equals
+      if income <= $2,000,000 then $0
+      else if income >= $2,400,000 then $400,000
+      else income - $2,000,000 in
+    let slab_6 equals
+      if income <= $2,400,000 then $0
+      else income - $2,400,000 in
+    slab_1 * 5% + slab_2 * 10% + slab_3 * 15%
+      + slab_4 * 20% + slab_5 * 25% + slab_6 * 30%
+```
+
+## Income Tax Act, 2025, Section 156(2): rebate and marginal relief
+
+By default there is no rebate. Clause (a): for total income up to ₹12,00,000,
+the rebate is the tax, up to ₹60,000. Clause (b): above ₹12,00,000, marginal
+relief reduces the tax so that it does not exceed the income above ₹12,00,000.
+
+```catala
+scope IncomeTax:
+  label no_rebate
+  definition rebate equals $0
+
+  # Section 156(2)(a)
+  exception no_rebate
+  definition rebate under condition income <= $1,200,000 consequence equals
+    if tax_before_rebate <= $60,000 then tax_before_rebate else $60,000
+
+  # Section 156(2)(b): marginal relief
+  exception no_rebate
+  definition rebate under condition
+    income > $1,200,000 and income - $1,200,000 < tax_before_rebate
+  consequence equals
+    tax_before_rebate - (income - $1,200,000)
+
+  definition tax_after_rebate equals tax_before_rebate - rebate
+```
+
+## Finance Act, 2026, Section 2(6): Health and Education Cess
+
+A cess of 4% is levied on the tax after rebate and marginal relief.
+
+```catala
+scope IncomeTax:
+  definition tax_with_cess equals tax_after_rebate * (1.0 + 4%)
+  definition take_home_pay equals income - tax_with_cess
+```
+
+## Tests
+
+The figures from the Lean examples, and the cliff: a higher income
+(₹12,70,000) leaves less take-home pay than ₹12,00,000.
+
+```catala
+declaration scope Test:
+  output at_10L content IncomeTax
+  output at_12L content IncomeTax
+  output at_12_1L content IncomeTax
+  output at_12_7L content IncomeTax
+  output at_13L content IncomeTax
+  output at_25L content IncomeTax
+
+scope Test:
+  definition at_10L equals output of IncomeTax with { -- income: $1,000,000 }
+  definition at_12L equals output of IncomeTax with { -- income: $1,200,000 }
+  definition at_12_1L equals output of IncomeTax with { -- income: $1,210,000 }
+  definition at_12_7L equals output of IncomeTax with { -- income: $1,270,000 }
+  definition at_13L equals output of IncomeTax with { -- income: $1,300,000 }
+  definition at_25L equals output of IncomeTax with { -- income: $2,500,000 }
+
+  assertion at_10L.tax_with_cess = $0
+  assertion at_12L.tax_with_cess = $0
+  assertion at_12_1L.tax_with_cess = $10,400
+  assertion at_12_7L.tax_with_cess = $72,800
+  assertion at_13L.tax_with_cess = $78,000
+  assertion at_25L.tax_with_cess = $343,200
+
+  # The cliff
+  assertion at_12_7L.take_home_pay < at_12L.take_home_pay
+```
